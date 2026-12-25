@@ -1,6 +1,6 @@
-
 import streamlit as st
 import pandas as pd
+from modules.ai_analysis import analyse_requirement
 
 from modules.backlog import (
     load_backlog,
@@ -33,7 +33,7 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select a page",
-    ["Dashboard", "Manage Backlog"]
+    ["Dashboard", "Manage Backlog", "AI Analysis"]
 )
 
 if page == "Dashboard":
@@ -130,3 +130,112 @@ elif page == "Manage Backlog":
 
             st.success("Requirement deleted.")
             st.rerun()
+
+        
+elif page == "AI Analysis":
+
+    st.subheader("AI Requirement Analysis")
+
+    st.write(
+        "Analyse backlog requirements using "
+        "your locally running Qwen AI model."
+    )
+
+    backlog = st.session_state.backlog
+
+    if backlog.empty:
+
+        st.warning("No backlog items available.")
+
+    else:
+
+        selected_id = st.selectbox(
+            "Select a backlog requirement",
+            backlog["id"].tolist()
+        )
+
+        selected_item = backlog[
+            backlog["id"] == selected_id
+        ].iloc[0]
+
+        st.markdown("### Selected Requirement")
+
+        st.write("**Title:**", selected_item["title"])
+
+        st.write(
+            "**Description:**",
+            selected_item["description"]
+        )
+
+        st.write(
+            "**Type:**",
+            selected_item["type"]
+        )
+
+        if st.button("Analyse with AI"):
+
+            with st.spinner(
+                "Qwen is analysing the requirement..."
+            ):
+
+                try:
+
+                    result = analyse_requirement(
+                        title=selected_item["title"],
+                        description=selected_item["description"],
+                        item_type=selected_item["type"]
+                    )
+
+                    st.session_state.ai_result = result
+
+                except Exception as error:
+
+                    st.error(
+                        f"AI analysis failed: {error}"
+                    )
+
+        if "ai_result" in st.session_state:
+
+            result = st.session_state.ai_result
+
+            st.divider()
+
+            st.markdown("### AI Analysis Results")
+
+            col1, col2 = st.columns(2)
+
+            col1.metric(
+                "Business Value",
+                result["business_value"]
+            )
+
+            col2.metric(
+                "Urgency",
+                result["urgency"]
+            )
+
+            col3, col4 = st.columns(2)
+
+            col3.metric(
+                "Customer Impact",
+                result["customer_impact"]
+            )
+
+            col4.metric(
+                "Development Effort",
+                result["development_effort"]
+            )
+
+            st.write(
+                "**Requirement Type:**",
+                result["requirement_type"]
+            )
+
+            st.markdown("### AI Explanation")
+
+            st.write(result["explanation"])
+
+            st.markdown("### Missing Information")
+
+            for item in result["missing_information"]:
+                st.write(f"- {item}")
