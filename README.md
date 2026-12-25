@@ -116,7 +116,7 @@ AI_Backlog_Prioritization/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ai-backlog-prioritization.git
+git clone https://github.com/msoel/ai-backlog-prioritization.git
 
 cd ai-backlog-prioritization
 ```
@@ -134,6 +134,12 @@ python -m venv venv
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
+
+**If needed:**
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+``` 
 
 **Linux/macOS:**
 
