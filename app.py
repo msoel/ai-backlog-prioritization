@@ -1,6 +1,8 @@
 import streamlit as st
 import pandas as pd
+
 from modules.ai_analysis import analyse_requirement
+from modules.prioritization import calculate_rice
 
 from modules.backlog import (
     load_backlog,
@@ -33,7 +35,7 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select a page",
-    ["Dashboard", "Manage Backlog", "AI Analysis"]
+    ["Dashboard", "Manage Backlog", "AI Analysis", "RICE Prioritization"]
 )
 
 if page == "Dashboard":
@@ -239,3 +241,151 @@ elif page == "AI Analysis":
 
             for item in result["missing_information"]:
                 st.write(f"- {item}")
+
+elif page == "RICE Prioritization":
+
+    st.title("RICE Backlog Prioritization")
+
+    st.write(
+        "Calculate and compare backlog priorities "
+        "using the RICE framework."
+    )
+
+    
+    backlog = load_backlog("data/sample_backlog.csv")
+
+    if backlog.empty:
+
+        st.warning("No backlog items available.")
+
+    else:
+
+        selected_id = st.selectbox(
+            "Select backlog item",
+            backlog["id"],
+            format_func=lambda x: (
+                f"{x} - "
+                f"{backlog.loc[backlog['id'] == x, 'title'].iloc[0]}"
+            )
+        )
+
+        item = backlog[backlog["id"] == selected_id].iloc[0]
+
+        st.subheader(item["title"])
+        st.write(item["description"])
+
+        st.divider()
+
+        st.subheader("RICE Estimation")
+
+        reach = st.number_input(
+            "Reach (number of users)",
+            min_value=0,
+            value=100,
+            step=10
+        )
+
+        impact = st.selectbox(
+            "Impact",
+            options=[0.25, 0.5, 1, 2, 3],
+            index=2
+        )
+
+        confidence = st.slider(
+            "Confidence (%)",
+            min_value=0,
+            max_value=100,
+            value=80
+        )
+
+        effort = st.number_input(
+            "Effort (person-months)",
+            min_value=0.1,
+            value=2.0,
+            step=0.5
+        )
+
+        # if st.button("Calculate RICE Score"):
+
+        #     score = calculate_rice(
+        #         reach,
+        #         impact,
+        #         confidence,
+        #         effort
+        #     )
+
+        #     st.success("RICE calculation completed!")
+
+        #     st.metric(
+        #         label="RICE Score",
+        #         value=score
+        #     )
+
+        st.divider()
+
+        st.subheader("Backlog Priority Ranking")
+
+        st.write(
+            "Compare backlog items based on their RICE scores."
+        )
+
+        if "rice_estimates" not in st.session_state:
+            st.session_state.rice_estimates = {}
+
+        if st.button("Save RICE Estimate"):
+
+            score = calculate_rice(
+                reach,
+                impact,
+                confidence,
+                effort
+            )
+
+            st.session_state.rice_estimates[str(selected_id)] = {
+                "id": selected_id,
+                "title": item["title"],
+                "reach": reach,
+                "impact": impact,
+                "confidence": confidence,
+                "effort": effort,
+                "rice_score": score
+            }
+
+            st.success("RICE estimate saved!")
+
+        if st.session_state.rice_estimates:
+
+            ranking = sorted(
+                st.session_state.rice_estimates.values(),
+                key=lambda x: x["rice_score"],
+                reverse=True
+            )
+
+            ranking_df = pd.DataFrame(ranking)
+
+            ranking_df.insert(
+                0,
+                "Rank",
+                range(1, len(ranking_df) + 1)
+            )
+
+            st.dataframe(
+                ranking_df[
+                    [
+                        "Rank",
+                        "id",
+                        "title",
+                        "reach",
+                        "impact",
+                        "confidence",
+                        "effort",
+                        "rice_score"
+                    ]
+                ],
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+
+            st.info("No RICE estimates saved yet.")
