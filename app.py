@@ -10,6 +10,14 @@ from modules.backlog import (
     delete_backlog_item
 )
 
+from modules.database import (
+    initialize_database,
+    save_rice_estimate,
+    get_all_rice_estimates,
+    sync_backlog_items
+)
+initialize_database()
+
 st.set_page_config(
     page_title="AI Backlog Prioritization",
     page_icon="🚀",
@@ -253,6 +261,7 @@ elif page == "RICE Prioritization":
 
     
     backlog = load_backlog("data/sample_backlog.csv")
+    sync_backlog_items(backlog)
 
     if backlog.empty:
 
@@ -341,51 +350,82 @@ elif page == "RICE Prioritization":
                 effort
             )
 
-            st.session_state.rice_estimates[str(selected_id)] = {
-                "id": selected_id,
-                "title": item["title"],
-                "reach": reach,
-                "impact": impact,
-                "confidence": confidence,
-                "effort": effort,
-                "rice_score": score
-            }
-
-            st.success("RICE estimate saved!")
-
-        if st.session_state.rice_estimates:
-
-            ranking = sorted(
-                st.session_state.rice_estimates.values(),
-                key=lambda x: x["rice_score"],
-                reverse=True
+            # Save the RICE estimate to the database
+            save_rice_estimate(
+                backlog_item_id=int(selected_id),
+                reach=reach,
+                impact=impact,
+                confidence=confidence,
+                effort=effort,
+                rice_score=score
             )
 
-            ranking_df = pd.DataFrame(ranking)
+            st.success(
+                f"RICE estimate saved for {item['title']}!"
+            )
 
-            ranking_df.insert(
+            # Save the RICE estimate in session state for immediate ranking display
+            # This is optional and can be removed if you want to always fetch from the database
+            # st.session_state.rice_estimates[str(selected_id)] = {
+            #     "id": selected_id,
+            #     "title": item["title"],
+            #     "reach": reach,
+            #     "impact": impact,
+            #     "confidence": confidence,
+            #     "effort": effort,
+            #     "rice_score": score
+            # }
+
+            # st.success("RICE estimate saved!")
+
+        # if st.session_state.rice_estimates:
+
+        #     ranking = sorted(
+        #         st.session_state.rice_estimates.values(),
+        #         key=lambda x: x["rice_score"],
+        #         reverse=True
+        #     )
+
+        #     ranking_df = pd.DataFrame(ranking)
+
+        #     ranking_df.insert(
+        #         0,
+        #         "Rank",
+        #         range(1, len(ranking_df) + 1)
+        #     )
+
+        #     st.dataframe(
+        #         ranking_df[
+        #             [
+        #                 "Rank",
+        #                 "id",
+        #                 "title",
+        #                 "reach",
+        #                 "impact",
+        #                 "confidence",
+        #                 "effort",
+        #                 "rice_score"
+        #             ]
+        #         ],
+        #         use_container_width=True,
+        #         hide_index=True
+        #     )
+
+        rice_ranking_df = get_all_rice_estimates()
+
+        if not rice_ranking_df.empty:
+
+            rice_ranking_df.insert(
                 0,
                 "Rank",
-                range(1, len(ranking_df) + 1)
+                range(1, len(rice_ranking_df) + 1)
             )
 
             st.dataframe(
-                ranking_df[
-                    [
-                        "Rank",
-                        "id",
-                        "title",
-                        "reach",
-                        "impact",
-                        "confidence",
-                        "effort",
-                        "rice_score"
-                    ]
-                ],
+                rice_ranking_df,
                 use_container_width=True,
                 hide_index=True
             )
 
         else:
-
             st.info("No RICE estimates saved yet.")
