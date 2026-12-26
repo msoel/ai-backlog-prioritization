@@ -4,6 +4,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 import pandas as pd
 
 
+
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 # Load the model once and reuse it.
