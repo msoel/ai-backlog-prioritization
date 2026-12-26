@@ -5,6 +5,7 @@ import pandas as pd
 from modules.ai_analysis import analyse_requirement
 from modules.prioritization import calculate_rice
 from modules.comparison import compare_priorities
+from modules.duplicate_detection import detect_duplicates
 
 
 from modules.backlog import (
@@ -53,7 +54,14 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select a page",
-    ["Dashboard", "Manage Backlog", "AI Analysis", "RICE Prioritization", "WSJF Prioritization", "RICE vs WSJF Comparison"]
+    ["Dashboard", 
+     "Manage Backlog", 
+     "AI Analysis", 
+     "RICE Prioritization", 
+     "WSJF Prioritization", 
+     "RICE vs WSJF Comparison",
+     "Semantic Duplicate Detection"
+     ]
 )
 
 DATA_FILE = "data/sample_backlog.csv"
@@ -582,3 +590,96 @@ elif page == "RICE vs WSJF Comparison":
             use_container_width=True,
             hide_index=True
         )
+
+elif page == "Semantic Duplicate Detection":
+
+    st.title("Semantic Duplicate Detection")
+
+    st.write(
+        "Identify backlog requirements that may have similar meanings "
+        "using AI-powered semantic similarity."
+    )
+
+    st.divider()
+
+    # Similarity threshold
+    threshold = st.slider(
+        "Similarity Threshold",
+        min_value=0.50,
+        max_value=0.95,
+        value=0.70,
+        step=0.05,
+        help="Higher thresholds show only more semantically similar requirements."
+    )
+
+    st.caption(
+        "A higher threshold is more restrictive. "
+        "The threshold is an experimental setting, not a universal definition of duplicates."
+    )
+
+    # Load backlog
+    # backlog = load_backlog(DATA_FILE)
+    backlog = st.session_state.backlog.copy()
+
+    if backlog.empty:
+        st.warning("No backlog items available.")
+    elif len(backlog) < 2:
+        st.info("At least two backlog requirements are needed.")
+    else:
+
+        st.subheader("Backlog Requirements")
+
+        st.write(f"Total requirements: {len(backlog)}")
+
+        # Run semantic duplicate detection
+        with st.spinner("Analyzing requirements..."):
+
+            try:
+                duplicates = detect_duplicates(
+                    backlog,
+                    threshold=threshold
+                )
+
+                st.success("Semantic analysis completed!")
+
+                st.divider()
+
+                st.subheader("Potential Duplicate Requirements")
+
+                if duplicates.empty:
+
+                    st.info(
+                        "No potential duplicates found at this threshold."
+                    )
+
+                else:
+
+                    st.metric(
+                        "Potential Duplicate Pairs",
+                        len(duplicates)
+                    )
+
+                    st.dataframe(
+                        duplicates,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                    st.warning(
+                        "These are suggestions based on semantic similarity. "
+                        "A Product Owner should review each pair before "
+                        "merging or removing requirements."
+                    )
+
+                    # Download results
+                    csv_data = duplicates.to_csv(index=False).encode("utf-8")
+
+                    st.download_button(
+                        label="Download Duplicate Report",
+                        data=csv_data,
+                        file_name="semantic_duplicate_report.csv",
+                        mime="text/csv"
+                    )
+
+            except Exception as e:
+                st.error(f"Duplicate detection failed: {e}")
