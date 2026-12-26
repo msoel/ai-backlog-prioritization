@@ -1,13 +1,23 @@
 import streamlit as st
 import pandas as pd
 
+
 from modules.ai_analysis import analyse_requirement
 from modules.prioritization import calculate_rice
+from modules.comparison import compare_priorities
+
 
 from modules.backlog import (
     load_backlog,
     add_backlog_item,
     delete_backlog_item
+)
+
+from modules.wsjf import calculate_wsjf
+
+from modules.database import (
+    save_wsjf_estimate,
+    get_all_wsjf_estimates
 )
 
 from modules.database import (
@@ -43,8 +53,10 @@ st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
     "Select a page",
-    ["Dashboard", "Manage Backlog", "AI Analysis", "RICE Prioritization"]
+    ["Dashboard", "Manage Backlog", "AI Analysis", "RICE Prioritization", "WSJF Prioritization", "RICE vs WSJF Comparison"]
 )
+
+DATA_FILE = "data/sample_backlog.csv"
 
 if page == "Dashboard":
 
@@ -260,7 +272,9 @@ elif page == "RICE Prioritization":
     )
 
     
-    backlog = load_backlog("data/sample_backlog.csv")
+    # backlog = load_backlog("data/sample_backlog.csv")
+    backlog = load_backlog(DATA_FILE)
+    
     sync_backlog_items(backlog)
 
     if backlog.empty:
@@ -429,3 +443,142 @@ elif page == "RICE Prioritization":
 
         else:
             st.info("No RICE estimates saved yet.")
+
+elif page == "WSJF Prioritization":
+
+    st.title("WSJF Backlog Prioritization")
+
+    st.write(
+        "Prioritize backlog items using "
+        "Weighted Shortest Job First."
+    )
+
+    backlog = load_backlog(DATA_FILE)
+
+    if backlog.empty:
+
+        st.warning("No backlog items available.")
+
+    else:
+
+        sync_backlog_items(backlog)
+
+        selected_id = st.selectbox(
+            "Select backlog item",
+            backlog["id"],
+            format_func=lambda x: (
+                f"{x} - "
+                f"{backlog.loc[backlog['id'] == x, 'title'].iloc[0]}"
+            )
+        )
+
+        item = backlog[
+            backlog["id"] == selected_id
+        ].iloc[0]
+
+        st.subheader(item["title"])
+        st.write(item["description"])
+
+        st.divider()
+
+        st.subheader("WSJF Estimation")
+
+        user_business_value = st.slider(
+            "User-Business Value",
+            1, 10, 5
+        )
+
+        time_criticality = st.slider(
+            "Time Criticality",
+            1, 10, 5
+        )
+
+        risk_reduction = st.slider(
+            "Risk Reduction / Opportunity Enablement",
+            1, 10, 5
+        )
+
+        job_size = st.slider(
+            "Job Size",
+            1, 10, 5
+        )
+
+        if st.button("Save WSJF Estimate"):
+
+            score = calculate_wsjf(
+                user_business_value,
+                time_criticality,
+                risk_reduction,
+                job_size
+            )
+
+            save_wsjf_estimate(
+                int(selected_id),
+                user_business_value,
+                time_criticality,
+                risk_reduction,
+                job_size,
+                score
+            )
+
+            st.success(
+                f"WSJF estimate saved for {item['title']}!"
+            )
+
+            st.metric("WSJF Score", score)
+
+        st.divider()
+
+        st.subheader("WSJF Priority Ranking")
+
+        ranking_df = get_all_wsjf_estimates()
+
+        if not ranking_df.empty:
+
+            ranking_df.insert(
+                0,
+                "Rank",
+                range(1, len(ranking_df) + 1)
+            )
+
+            st.dataframe(
+                ranking_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+
+            st.info("No WSJF estimates saved yet.")
+
+elif page == "RICE vs WSJF Comparison":
+
+    st.title("RICE vs WSJF Comparison")
+
+    rice_df = get_all_rice_estimates()
+    wsjf_df = get_all_wsjf_estimates()
+
+    comparison = compare_priorities(
+        rice_df,
+        wsjf_df
+    )
+
+    if comparison is None or comparison.empty:
+
+        st.info(
+            "Save estimates using both methods "
+            "for at least one common backlog item."
+        )
+
+    else:
+
+        st.write(
+            "Compare the relative priority recommendations "
+            "from RICE and WSJF."
+        )
+
+        st.dataframe(
+            comparison,
+            use_container_width=True,
+            hide_index=True
+        )
